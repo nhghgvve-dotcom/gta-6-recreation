@@ -15,6 +15,15 @@ var hud = null
 var rng = RandomNumberGenerator.new()
 var touch_canvas = null
 var touch_look_index = -1
+var traffic_cars = []
+var pedestrians = []
+var mission_chip = null
+var mission_goal = null
+var mission_stage = 0
+var mission_label = null
+var pause_layer = null
+var paused = false
+var sprint_speed = 12.0
 
 func _ready():
 	rng.randomize()
@@ -22,7 +31,11 @@ func _ready():
 	_build_world()
 	_create_player()
 	_create_car()
+	_create_traffic()
+	_create_pedestrians()
+	_create_mission()
 	_create_hud()
+	_create_pause_menu()
 	if not OS.has_touchscreen_ui():
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
@@ -32,6 +45,7 @@ func _setup_inputs():
 	_add_key("move_left", KEY_A)
 	_add_key("move_right", KEY_D)
 	_add_key("jump", KEY_SPACE)
+	_add_key("sprint", KEY_SHIFT)
 	_add_key("interact", KEY_E)
 	_add_key("pause", KEY_ESCAPE)
 
@@ -79,6 +93,168 @@ func _build_world():
 				_add_box(self, Vector3(bx, h * 0.5, bz), Vector3(w, h, d), color, true)
 	_add_box(self, Vector3(-295, -1.3, 0), Vector3(110, 1, 620), Color(0.03, 0.32, 0.48), false)
 	_add_box(self, Vector3(-242, -0.45, 0), Vector3(42, 0.25, 530), Color(0.78, 0.69, 0.49), false)
+
+
+func _create_traffic():
+	for i in range(8):
+		var traffic_car = Spatial.new()
+		traffic_car.name = "TrafficCar_" + str(i + 1)
+		traffic_car.translation = Vector3(-145 + i * 42, 0.48, -190 if i % 2 == 0 else 190)
+		add_child(traffic_car)
+		var body = MeshInstance.new()
+		var body_mesh = CubeMesh.new()
+		body_mesh.size = Vector3(1.8, 0.7, 3.6)
+		body.mesh = body_mesh
+		body.material_override = _material([Color(0.12,0.55,0.72), Color(0.78,0.25,0.18), Color(0.82,0.72,0.35), Color(0.25,0.28,0.34)][i % 4])
+		traffic_car.add_child(body)
+		var glass = MeshInstance.new()
+		var glass_mesh = CubeMesh.new()
+		glass_mesh.size = Vector3(1.45, 0.48, 1.6)
+		glass.mesh = glass_mesh
+		glass.translation = Vector3(0, 0.52, -0.15)
+		glass.material_override = _material(Color(0.08,0.17,0.23))
+		traffic_car.add_child(glass)
+		traffic_cars.append({"node":traffic_car, "speed":(8.0 + float(i % 4) * 2.0) * (1.0 if i % 2 == 0 else -1.0)})
+
+func _update_traffic(delta):
+	for item in traffic_cars:
+		var vehicle = item["node"]
+		vehicle.translation.z += item["speed"] * delta
+		if vehicle.translation.z > 215:
+			vehicle.translation.z = -215
+		elif vehicle.translation.z < -215:
+			vehicle.translation.z = 215
+		vehicle.rotation.y = 0.0 if item["speed"] > 0 else PI
+
+func _create_pedestrians():
+	for i in range(10):
+		var person = Spatial.new()
+		person.name = "Pedestrian_" + str(i + 1)
+		person.translation = Vector3(-205 + i * 42, 0, 28 if i % 2 == 0 else -28)
+		add_child(person)
+		var torso = MeshInstance.new()
+		var capsule = CapsuleMesh.new()
+		capsule.radius = 0.32
+		capsule.mid_height = 0.65
+		torso.mesh = capsule
+		torso.translation.y = 0.85
+		torso.material_override = _material([Color(0.8,0.42,0.24), Color(0.2,0.5,0.7), Color(0.7,0.7,0.72)][i % 3])
+		person.add_child(torso)
+		var head = MeshInstance.new()
+		var sphere = SphereMesh.new()
+		sphere.radius = 0.23
+		sphere.height = 0.46
+		head.mesh = sphere
+		head.translation.y = 1.48
+		head.material_override = _material(Color(0.72,0.52,0.38))
+		person.add_child(head)
+		pedestrians.append({"node":person, "direction":1.0 if i % 2 == 0 else -1.0, "origin_x":person.translation.x})
+
+func _update_pedestrians(delta):
+	for item in pedestrians:
+		var person = item["node"]
+		person.translation.x += item["direction"] * 1.2 * delta
+		if abs(person.translation.x - item["origin_x"]) > 8.0:
+			item["direction"] *= -1.0
+		person.rotation.y = PI * 0.5 if item["direction"] > 0 else -PI * 0.5
+
+func _create_mission():
+	mission_chip = Spatial.new()
+	mission_chip.name = "MissionDataChip"
+	mission_chip.translation = Vector3(160, 0.8, 145)
+	add_child(mission_chip)
+	var chip = MeshInstance.new()
+	var chip_mesh = CubeMesh.new()
+	chip_mesh.size = Vector3(0.8, 0.18, 0.8)
+	chip.mesh = chip_mesh
+	chip.material_override = _material(Color(0.25, 1.0, 0.82))
+	mission_chip.add_child(chip)
+	mission_goal = Spatial.new()
+	mission_goal.name = "GetawayMarker"
+	mission_goal.translation = Vector3(130, 0.1, 105)
+	add_child(mission_goal)
+	var marker = MeshInstance.new()
+	var marker_mesh = CylinderMesh.new()
+	marker_mesh.top_radius = 2.0
+	marker_mesh.bottom_radius = 2.0
+	marker_mesh.height = 0.12
+	marker.mesh = marker_mesh
+	marker.material_override = _material(Color(0.25, 0.95, 0.55))
+	mission_goal.add_child(marker)
+
+func _update_mission():
+	var target = car if driving else player
+	if mission_stage == 0 and target.global_transform.origin.distance_to(mission_chip.global_transform.origin) < 3.0:
+		mission_stage = 1
+		mission_chip.visible = false
+		mission_label.text = "THE BIG SCORE  |  Data chip secured. Reach the green getaway marker."
+	elif mission_stage == 1 and target.global_transform.origin.distance_to(mission_goal.global_transform.origin) < 5.0:
+		mission_stage = 2
+		mission_goal.visible = false
+		mission_label.text = "MISSION COMPLETE  |  Coastline Bank data recovered!"
+	elif mission_stage == 0:
+		mission_label.text = "THE BIG SCORE  |  Find the glowing data chip near Coastline Bank."
+
+func _create_pause_menu():
+	pause_layer = CanvasLayer.new()
+	pause_layer.layer = 20
+	add_child(pause_layer)
+	var shade = ColorRect.new()
+	shade.name = "PauseShade"
+	shade.color = Color(0.025, 0.04, 0.09, 0.92)
+	shade.anchor_left = 0.5
+	shade.anchor_top = 0.5
+	shade.anchor_right = 0.5
+	shade.anchor_bottom = 0.5
+	shade.margin_left = -210
+	shade.margin_top = -165
+	shade.margin_right = 210
+	shade.margin_bottom = 165
+	pause_layer.add_child(shade)
+	var title = Label.new()
+	title.text = "COASTLINE  |  PAUSED"
+	title.align = Label.ALIGN_CENTER
+	title.rect_position = Vector2(20, 24)
+	title.rect_size = Vector2(380, 40)
+	title.add_color_override("font_color", Color(0.5, 0.95, 0.9))
+	shade.add_child(title)
+	var resume = Button.new()
+	resume.text = "RESUME GAME"
+	resume.rect_position = Vector2(100, 92)
+	resume.rect_size = Vector2(220, 44)
+	resume.connect("pressed", self, "_resume_game")
+	shade.add_child(resume)
+	var fullscreen = Button.new()
+	fullscreen.text = "TOGGLE FULLSCREEN"
+	fullscreen.rect_position = Vector2(100, 148)
+	fullscreen.rect_size = Vector2(220, 44)
+	fullscreen.connect("pressed", self, "_toggle_fullscreen")
+	shade.add_child(fullscreen)
+	var quit = Button.new()
+	quit.text = "QUIT TO DESKTOP"
+	quit.rect_position = Vector2(100, 204)
+	quit.rect_size = Vector2(220, 44)
+	quit.connect("pressed", self, "_quit_game")
+	shade.add_child(quit)
+	shade.visible = false
+
+func _toggle_fullscreen():
+	OS.window_fullscreen = not OS.window_fullscreen
+
+func _resume_game():
+	paused = false
+	pause_layer.get_child(0).visible = false
+	if not OS.has_touchscreen_ui():
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _quit_game():
+	get_tree().quit()
+
+func _toggle_pause():
+	paused = not paused
+	pause_layer.get_child(0).visible = paused
+	if not OS.has_touchscreen_ui():
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED)
 
 func _material(color):
 	var mat = SpatialMaterial.new()
@@ -162,6 +338,11 @@ func _create_hud():
 	hud.add_color_override("font_color", Color(1, 1, 1))
 	hud.text = "COASTLINE LEGACY  |  WASD move  |  E enter/exit car"
 	touch_canvas.add_child(hud)
+	mission_label = Label.new()
+	mission_label.rect_position = Vector2(18, 48)
+	mission_label.add_color_override("font_color", Color(0.55, 1.0, 0.9))
+	mission_label.text = "THE BIG SCORE  |  Find the data chip near Coastline Bank."
+	touch_canvas.add_child(mission_label)
 	if OS.has_touchscreen_ui():
 		_create_touch_controls()
 
@@ -173,6 +354,7 @@ func _create_touch_controls():
 	_make_touch_button("▼", Vector2(20 + button_size.x + gap, screen.y - 20 - button_size.y), button_size, "move_back")
 	_make_touch_button("◀", Vector2(20, screen.y - 94), button_size, "move_left")
 	_make_touch_button("▶", Vector2(20 + (button_size.x + gap) * 2, screen.y - 94), button_size, "move_right")
+	_make_touch_button("SPRINT", Vector2(20, screen.y - 190), Vector2(82, 58), "sprint")
 	_make_touch_button("JUMP", Vector2(screen.x - 174, screen.y - 100), Vector2(82, 82), "jump")
 	_make_touch_button("ENTER", Vector2(screen.x - 92, screen.y - 190), Vector2(82, 64), "interact")
 	var hint = Label.new()
@@ -207,11 +389,8 @@ func _input(event):
 			yaw -= event.relative.x * 0.006
 			pitch = clamp(pitch - event.relative.y * 0.006, -0.8, 0.35)
 func _process(_delta):
-	if Input.is_action_just_pressed("pause") and not OS.has_touchscreen_ui():
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-		else:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if Input.is_action_just_pressed("pause"):
+		_toggle_pause()
 	if Input.is_action_just_pressed("interact"):
 		if driving:
 			_exit_car()
@@ -219,6 +398,11 @@ func _process(_delta):
 			_try_enter_car()
 
 func _physics_process(delta):
+	if paused:
+		return
+	_update_traffic(delta)
+	_update_pedestrians(delta)
+	_update_mission()
 	if driving:
 		_drive_car(delta)
 	else:
@@ -231,8 +415,9 @@ func _move_player(delta):
 	input_dir.y = Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	input_dir = input_dir.normalized()
 	var direction = Vector3(input_dir.x, 0, input_dir.y).rotated(Vector3.UP, yaw)
-	player_velocity.x = direction.x * PLAYER_SPEED
-	player_velocity.z = direction.z * PLAYER_SPEED
+	var speed = sprint_speed if Input.is_action_pressed("sprint") else PLAYER_SPEED
+	player_velocity.x = direction.x * speed
+	player_velocity.z = direction.z * speed
 	player_velocity.y -= 22.0 * delta
 	if player.is_on_floor() and Input.is_action_just_pressed("jump"):
 		player_velocity.y = 7.0
