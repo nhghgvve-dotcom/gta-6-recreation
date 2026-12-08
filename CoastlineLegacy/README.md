@@ -9,6 +9,8 @@ The Godot 3.6 project currently contains:
 - Third-person keyboard movement, mouse camera, and jumping.
 - A basic driveable car with enter/exit controls.
 - A lightweight GLES3 renderer target.
+- On-screen mobile movement buttons, jump and enter/exit controls, plus right-side touch-drag camera look on touchscreen devices.
+- Desktop keyboard and mouse controls remain available.
 
 ## Important
 
