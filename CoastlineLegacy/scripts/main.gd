@@ -357,6 +357,7 @@ func _create_touch_controls():
 	_make_touch_button("SPRINT", Vector2(20, screen.y - 190), Vector2(82, 58), "sprint")
 	_make_touch_button("JUMP", Vector2(screen.x - 174, screen.y - 100), Vector2(82, 82), "jump")
 	_make_touch_button("ENTER", Vector2(screen.x - 92, screen.y - 190), Vector2(82, 64), "interact")
+	_make_touch_button("PAUSE", Vector2(screen.x - 92, 20), Vector2(82, 54), "pause")
 	var hint = Label.new()
 	hint.text = "Drag right side to look"
 	hint.rect_position = Vector2(screen.x - 210, 18)
@@ -453,6 +454,7 @@ func _exit_car():
 
 func _update_camera(delta):
 	var target = car.global_transform.origin if driving else player.global_transform.origin
-	var desired = target + Vector3(0, 2.0, 0) + Vector3(0, 0, 6.5).rotated(Vector3.UP, yaw)
+	var camera_offset = Vector3(0, 2.0, 6.5).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
+	var desired = target + camera_offset
 	camera.global_transform.origin = camera.global_transform.origin.linear_interpolate(desired, clamp(delta * 7.0, 0.0, 1.0))
 	camera.look_at(target + Vector3(0, 1.3, 0), Vector3.UP)
