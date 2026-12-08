@@ -8,6 +8,7 @@ var camera = null
 var car = null
 var driving = false
 var car_speed = 0.0
+var player_velocity = Vector3()
 var yaw = 0.0
 var pitch = -0.18
 var hud = null
@@ -184,16 +185,12 @@ func _move_player(delta):
 	input_dir.y = Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	input_dir = input_dir.normalized()
 	var direction = Vector3(input_dir.x, 0, input_dir.y).rotated(Vector3.UP, yaw)
-	var velocity = player.get("velocity")
-	if velocity == null:
-		velocity = Vector3()
-	velocity.x = direction.x * PLAYER_SPEED
-	velocity.z = direction.z * PLAYER_SPEED
-	velocity.y -= 22.0 * delta
+	player_velocity.x = direction.x * PLAYER_SPEED
+	player_velocity.z = direction.z * PLAYER_SPEED
+	player_velocity.y -= 22.0 * delta
 	if player.is_on_floor() and Input.is_action_just_pressed("jump"):
-		velocity.y = 7.0
-	player.set("velocity", velocity)
-	player.move_and_slide(velocity, Vector3.UP)
+		player_velocity.y = 7.0
+	player_velocity = player.move_and_slide(player_velocity, Vector3.UP)
 	player.rotation.y = yaw
 
 func _drive_car(delta):
