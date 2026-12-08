@@ -206,12 +206,13 @@ func _input(event):
 		if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
 			yaw -= event.relative.x * 0.006
 			pitch = clamp(pitch - event.relative.y * 0.006, -0.8, 0.35)
-	if event.is_action_pressed("pause") and not OS.has_touchscreen_ui():
+func _process(_delta):
+	if Input.is_action_just_pressed("pause") and not OS.has_touchscreen_ui():
 		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		else:
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	if event.is_action_pressed("interact"):
+	if Input.is_action_just_pressed("interact"):
 		if driving:
 			_exit_car()
 		else:
