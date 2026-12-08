@@ -13,6 +13,8 @@ var yaw = 0.0
 var pitch = -0.18
 var hud = null
 var rng = RandomNumberGenerator.new()
+var touch_canvas = null
+var touch_look_index = -1
 
 func _ready():
 	rng.randomize()
@@ -21,7 +23,8 @@ func _ready():
 	_create_player()
 	_create_car()
 	_create_hud()
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if not OS.has_touchscreen_ui():
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _setup_inputs():
 	_add_key("move_forward", KEY_W)
@@ -151,17 +154,59 @@ func _create_car():
 	car.add_child(cabin)
 
 func _create_hud():
+	touch_canvas = CanvasLayer.new()
+	touch_canvas.name = "MobileControls"
+	add_child(touch_canvas)
 	hud = Label.new()
 	hud.rect_position = Vector2(18, 18)
 	hud.add_color_override("font_color", Color(1, 1, 1))
-	hud.text = "COASTLINE LEGACY  |  WASD move  |  E enter/exit car  |  ESC mouse"
-	get_tree().get_root().add_child(hud)
+	hud.text = "COASTLINE LEGACY  |  WASD move  |  E enter/exit car"
+	touch_canvas.add_child(hud)
+	if OS.has_touchscreen_ui():
+		_create_touch_controls()
+
+func _create_touch_controls():
+	var screen = get_viewport().get_visible_rect().size
+	var button_size = Vector2(72, 72)
+	var gap = 8
+	_make_touch_button("▲", Vector2(20 + button_size.x + gap, screen.y - 170), button_size, "move_forward")
+	_make_touch_button("▼", Vector2(20 + button_size.x + gap, screen.y - 20 - button_size.y), button_size, "move_back")
+	_make_touch_button("◀", Vector2(20, screen.y - 94), button_size, "move_left")
+	_make_touch_button("▶", Vector2(20 + (button_size.x + gap) * 2, screen.y - 94), button_size, "move_right")
+	_make_touch_button("JUMP", Vector2(screen.x - 174, screen.y - 100), Vector2(82, 82), "jump")
+	_make_touch_button("ENTER", Vector2(screen.x - 92, screen.y - 190), Vector2(82, 64), "interact")
+	var hint = Label.new()
+	hint.text = "Drag right side to look"
+	hint.rect_position = Vector2(screen.x - 210, 18)
+	hint.add_color_override("font_color", Color(1, 1, 1, 0.85))
+	touch_canvas.add_child(hint)
+
+func _make_touch_button(caption, position, button_size, action):
+	var button = Button.new()
+	button.text = caption
+	button.rect_position = position
+	button.rect_size = button_size
+	button.focus_mode = Control.FOCUS_NONE
+	button.modulate = Color(1, 1, 1, 0.82)
+	button.connect("button_down", self, "_touch_action_down", [action])
+	button.connect("button_up", self, "_touch_action_up", [action])
+	touch_canvas.add_child(button)
+
+func _touch_action_down(action):
+	Input.action_press(action)
+
+func _touch_action_up(action):
+	Input.action_release(action)
 
 func _input(event):
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		pitch = clamp(pitch - event.relative.y * 0.003, -0.8, 0.35)
-	if event.is_action_pressed("pause"):
+	elif event is InputEventScreenDrag:
+		if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
+			yaw -= event.relative.x * 0.006
+			pitch = clamp(pitch - event.relative.y * 0.006, -0.8, 0.35)
+	if event.is_action_pressed("pause") and not OS.has_touchscreen_ui():
 		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		else:
