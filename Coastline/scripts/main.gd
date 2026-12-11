@@ -211,6 +211,15 @@ func _show_brand_splash() -> void:
 	fade_out.tween_callback(splash_layer.queue_free)
 
 func _setup_vr() -> void:
+	# Android tablet builds are touch-first and must always use the normal
+	# third-person camera. Never initialize OpenXR on Android, even if an
+	# OpenXR runtime/plugin happens to be present in the exported APK.
+	if OS.get_name() == "Android":
+		vr_enabled = false
+		xr_interface = null
+		print("Android tablet mode: OpenXR skipped; using the standard gameplay camera.")
+		return
+
 	# OpenXR activates PC-VR when a compatible runtime/headset is available.
 	# If no headset is connected, Coastline remains in regular desktop mode.
 	xr_interface = XRServer.find_interface("OpenXR")
@@ -632,6 +641,10 @@ func _create_player() -> void:
 		tracked_right_hand.set("pose", "default")
 		xr_origin.add_child(tracked_right_hand)
 		_create_vr_hand_model(tracked_right_hand, 1.0)
+	else:
+		# Reassert the standard camera after the VR branch so Android always
+		# has an active Camera3D even when XR plugins are stripped at export.
+		camera.current = true
 	_create_weapon_visual()
 
 func _create_vr_hand_model(parent: Node3D, side: float) -> Node3D:
