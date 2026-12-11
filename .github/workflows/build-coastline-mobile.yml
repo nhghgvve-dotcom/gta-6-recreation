@@ -2,7 +2,7 @@ name: Build Coastline Android Tablet APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, android-mobile-port]
     paths:
       - 'Coastline/**'
       - '.github/workflows/build-coastline-mobile.yml'
@@ -78,6 +78,38 @@ jobs:
           assert 'plugins/GodotOpenXRKHR=false' in mobile
           assert 'openxr/enabled=false' in project.read_text()
           print("Verified: Android tablet export has OpenXR disabled and both OpenXR plugins off.")
+          PY
+
+      - name: Verify real mobile gameplay controls are present
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          project = Path("Coastline/project.godot").read_text()
+          script = Path("Coastline/scripts/main.gd").read_text()
+          preset = Path("Coastline/export_presets.cfg").read_text()
+          required = [
+              "func _create_mobile_controls(",
+              "func _set_mobile_joystick(",
+              "func _release_mobile_joystick(",
+              "InputEventScreenTouch",
+              "InputEventScreenDrag",
+              '"move_forward"',
+              '"move_back"',
+              '"jump"',
+              '"sprint"',
+              '"interact"',
+              '"pause"',
+              '"vehicle_brake"',
+          ]
+          missing = [item for item in required if item not in script]
+          if missing:
+              raise SystemExit("Missing mobile controls: " + ", ".join(missing))
+          if "window/handheld/orientation=0" not in project:
+              raise SystemExit("Android landscape orientation is not explicitly configured.")
+          mobile = preset.split('[preset.2.options]', 1)[1]
+          if 'xr_features/xr_mode=0' not in mobile:
+              raise SystemExit("Android Mobile preset must not enable XR.")
+          print("Verified original Coastline project, landscape layout, touch joystick, camera drag, and action controls.")
           PY
 
       - name: Import project resources
