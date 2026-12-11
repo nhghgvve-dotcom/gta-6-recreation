@@ -115,14 +115,17 @@ jobs:
       - name: Import project resources
         run: godot --headless --editor --path Coastline --quit
 
-      - name: Run Android game startup smoke test
+      - name: Run actual Coastline gameplay scene smoke test
         run: |
           set -o pipefail
-          godot --headless --path Coastline --quit-after 8 2>&1 | tee /tmp/coastline-android-smoke.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/coastline-android-smoke.log; then
-            echo "Godot script errors detected."
+          # Launch Main.tscn directly. Testing the 20-second splash scene alone
+          # never reached gameplay and could miss camera/world startup failures.
+          godot --headless --path Coastline res://Main.tscn --quit-after 12 2>&1 | tee /tmp/coastline-android-smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Node not found' /tmp/coastline-android-smoke.log; then
+            echo "Godot gameplay startup errors detected."
             exit 1
           fi
+          grep -F 'Coastline' /tmp/coastline-android-smoke.log || true
 
       - name: Configure Maven Central mirror for Android Gradle dependencies
         run: |
