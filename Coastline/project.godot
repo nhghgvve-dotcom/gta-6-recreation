@@ -11,11 +11,13 @@ boot_splash/bg_color=Color(0.03, 0.06, 0.14, 1)
 run/main_scene="res://Splash.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 config/description="A third-person tropical open-world driving and exploration prototype."
+run/max_fps.mobile=30
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/handheld/orientation=0
 
 [xr]
 openxr/enabled=true
