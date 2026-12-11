@@ -594,6 +594,9 @@ func _create_player() -> void:
 	camera = Camera3D.new()
 	camera.fov = 74
 	camera_spring.add_child(camera)
+	# Explicitly activate the normal gameplay camera. Without this, Android can
+	# show the mobile CanvasLayer controls over the clear-color background only.
+	camera.make_current()
 	if vr_enabled:
 		camera.current = false
 		xr_origin = XROrigin3D.new()
