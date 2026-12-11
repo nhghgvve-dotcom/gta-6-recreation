@@ -275,6 +275,19 @@ func _setup_environment() -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.08
+
+	# The Galaxy Tab A7 Lite is a lower-power tablet. Keep the same Coastline
+	# world and gameplay, but disable costly desktop-only post-processing on
+	# Android so the mobile renderer has more room for the 3D scene.
+	var is_android := OS.get_name() == "Android"
+	if is_android:
+		env.ssao_enabled = false
+		env.ssil_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
+		env.glow_enabled = false
+		env.ambient_light_energy = 1.0
+
 	world_env.environment = env
 	add_child(world_env)
 
@@ -282,8 +295,8 @@ func _setup_environment() -> void:
 	sun.rotation_degrees = Vector3(-38, -32, 0)
 	sun.light_color = Color(1.0, 0.88, 0.72)
 	sun.light_energy = 1.35
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 220.0
+	sun.shadow_enabled = not is_android
+	sun.directional_shadow_max_distance = 220.0 if not is_android else 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_bias = 0.025
 	sun.shadow_normal_bias = 1.2
